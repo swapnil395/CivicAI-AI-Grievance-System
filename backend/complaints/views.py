@@ -1,5 +1,5 @@
-from django.contrib.auth.models import User
 
+from django.contrib.auth.models import User
 import logging
 
 from django.utils import timezone
@@ -23,6 +23,7 @@ from .serializers import (
     StaffComplaintSerializer,
     AdminStaffCreateSerializer,
     AdminStaffUpdateSerializer,
+    AdminComplaintStatusSerializer,
 )
 
 from .ai_service import analyze_complaint
@@ -55,6 +56,7 @@ class IsStaffUser(BasePermission):
             and profile.role == "staff"
         )
 
+
 # ==========================================
 # ADMIN PERMISSION
 # ==========================================
@@ -77,6 +79,7 @@ class IsAdminUser(BasePermission):
                 and profile.role == "admin"
             )
         )
+
 
 # ==========================================
 # CITIZEN COMPLAINT MANAGEMENT
@@ -144,7 +147,6 @@ class ComplaintViewSet(viewsets.ModelViewSet):
 # STAFF COMPLAINT MANAGEMENT
 # ==========================================
 
-
 class StaffComplaintViewSet(viewsets.ModelViewSet):
 
     serializer_class = StaffComplaintSerializer
@@ -166,11 +168,13 @@ class StaffComplaintViewSet(viewsets.ModelViewSet):
     ]
 
     def get_queryset(self):
+
         return Complaint.objects.filter(
             assigned_to=self.request.user
         ).order_by("-created_at")
 
     def perform_update(self, serializer):
+
         serializer.save()
 
 
@@ -190,6 +194,7 @@ class AdminAssignComplaintView(APIView):
         staff_id = request.data.get("staff_id")
 
         if not staff_id:
+
             return Response(
                 {"detail": "Staff ID is required."},
                 status=status.HTTP_400_BAD_REQUEST
@@ -197,10 +202,13 @@ class AdminAssignComplaintView(APIView):
 
         # Find complaint.
         try:
+
             complaint = Complaint.objects.get(
                 complaint_id=complaint_id
             )
+
         except Complaint.DoesNotExist:
+
             return Response(
                 {"detail": "Complaint not found."},
                 status=status.HTTP_404_NOT_FOUND
@@ -208,11 +216,14 @@ class AdminAssignComplaintView(APIView):
 
         # Find staff account.
         try:
+
             staff_user = User.objects.get(
                 id=staff_id,
                 is_active=True
             )
+
         except (User.DoesNotExist, ValueError, TypeError):
+
             return Response(
                 {"detail": "Staff user not found."},
                 status=status.HTTP_404_NOT_FOUND
@@ -225,8 +236,11 @@ class AdminAssignComplaintView(APIView):
         ).first()
 
         if staff_profile is None:
+
             return Response(
-                {"detail": "Selected user is not a staff member."},
+                {
+                    "detail": "Selected user is not a staff member."
+                },
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -243,6 +257,7 @@ class AdminAssignComplaintView(APIView):
             complaint_department
             and staff_department != complaint_department
         ):
+
             return Response(
                 {
                     "detail": (
@@ -291,10 +306,67 @@ class AdminComplaintViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_field = "complaint_id"
 
     def get_queryset(self):
+
         return Complaint.objects.select_related(
             "user",
             "assigned_to"
         ).all().order_by("-created_at")
+
+
+# ==========================================
+# ADMIN COMPLAINT STATUS UPDATE
+# ==========================================
+
+class AdminComplaintStatusUpdateView(APIView):
+
+    permission_classes = [
+        IsAuthenticated,
+        IsAdminUser,
+    ]
+
+    def patch(self, request, complaint_id):
+
+        # Find complaint.
+        try:
+
+            complaint = Complaint.objects.get(
+                complaint_id=complaint_id
+            )
+
+        except Complaint.DoesNotExist:
+
+            return Response(
+                {"detail": "Complaint not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Validate the new status.
+        serializer = AdminComplaintStatusSerializer(
+            complaint,
+            data=request.data,
+            partial=True
+        )
+
+        if serializer.is_valid():
+
+            updated_complaint = serializer.save()
+
+            return Response(
+                {
+                    "message": (
+                        "Complaint status updated successfully."
+                    ),
+                    "complaint": ComplaintSerializer(
+                        updated_complaint
+                    ).data,
+                },
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
 
 # ==========================================
@@ -312,8 +384,10 @@ class AdminStaffListView(APIView):
 
         # By default, return only active staff.
         include_inactive = (
-            request.query_params.get("include_inactive", "false").lower()
-            == "true"
+            request.query_params.get(
+                "include_inactive",
+                "false"
+            ).lower() == "true"
         )
 
         staff_users = User.objects.filter(
@@ -321,6 +395,7 @@ class AdminStaffListView(APIView):
         )
 
         if not include_inactive:
+
             staff_users = staff_users.filter(
                 is_active=True
             )
@@ -351,7 +426,9 @@ class AdminStaffListView(APIView):
 
             return Response(
                 {
-                    "message": "Staff account created successfully.",
+                    "message": (
+                        "Staff account created successfully."
+                    ),
                     "staff": UserProfileSerializer(user).data,
                 },
                 status=status.HTTP_201_CREATED
@@ -361,6 +438,7 @@ class AdminStaffListView(APIView):
             serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
         )
+
 
 # ==========================================
 # ADMIN STAFF DETAIL / UPDATE
@@ -401,8 +479,12 @@ class AdminStaffDetailView(APIView):
 
             return Response(
                 {
-                    "message": "Staff account updated successfully.",
-                    "staff": UserProfileSerializer(updated_user).data,
+                    "message": (
+                        "Staff account updated successfully."
+                    ),
+                    "staff": UserProfileSerializer(
+                        updated_user
+                    ).data,
                 },
                 status=status.HTTP_200_OK
             )
@@ -411,6 +493,7 @@ class AdminStaffDetailView(APIView):
             serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
         )
+
 
 # ==========================================
 # CITIZEN REGISTRATION
@@ -461,7 +544,9 @@ class LoginView(APIView):
 
             return Response(
                 {
-                    "detail": "Username and password are required."
+                    "detail": (
+                        "Username and password are required."
+                    )
                 },
                 status=status.HTTP_400_BAD_REQUEST
             )

@@ -2,6 +2,51 @@
 import React, { useEffect, useState } from "react";
 import api from "../services/api";
 
+const ITEMS_PER_PAGE = 5;
+
+// ==========================================
+// CSV DOWNLOAD HELPER
+// ==========================================
+
+function downloadCSV(filename, headers, rows) {
+  const escapeCSV = (value) => {
+    let text = String(value ?? "");
+
+    // Prevent spreadsheet formula injection.
+    if (/^[\s]*[=+\-@]/.test(text)) {
+      text = "'" + text;
+    }
+
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+
+  const csvContent = [
+    headers.map(escapeCSV).join(","),
+    ...rows.map((row) => row.map(escapeCSV).join(",")),
+  ].join("\r\n");
+
+  const blob = new Blob(["\uFEFF" + csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename;
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  // Release the temporary download URL.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ==========================================
+// ADMIN DASHBOARD
+// ==========================================
+
 function AdminDashboard({ user, onLogout }) {
   // Dashboard data
   const [complaints, setComplaints] = useState([]);
@@ -22,9 +67,24 @@ function AdminDashboard({ user, onLogout }) {
   const [departmentFilter, setDepartmentFilter] = useState("All");
   const [staffStatusFilter, setStaffStatusFilter] = useState("All");
 
+  // Pagination
+  const [performancePage, setPerformancePage] = useState(1);
+  const [complaintPage, setComplaintPage] = useState(1);
+  const [staffPage, setStaffPage] = useState(1);
+
   // Complaint assignment
   const [selectedStaff, setSelectedStaff] = useState({});
   const [assigning, setAssigning] = useState("");
+
+  // Complaint status management
+  const [selectedStatuses, setSelectedStatuses] = useState({});
+  const [updatingStatus, setUpdatingStatus] = useState("");
+
+  const complaintStatuses = [
+    "Pending",
+    "In Progress",
+    "Resolved",
+  ];
 
   // Add staff
   const [showAddStaff, setShowAddStaff] = useState(false);
@@ -53,7 +113,10 @@ function AdminDashboard({ user, onLogout }) {
     department: "",
   });
 
-  // Load dashboard data
+  // ==========================================
+  // LOAD DASHBOARD DATA
+  // ==========================================
+
   const loadDashboard = async () => {
     setLoading(true);
     setError("");
@@ -73,11 +136,11 @@ function AdminDashboard({ user, onLogout }) {
       const staffData = staffResponse.data;
       const allStaffData = allStaffResponse.data;
 
-      setComplaints(
-        Array.isArray(complaintData)
-          ? complaintData
-          : complaintData.results || []
-      );
+      const complaintList = Array.isArray(complaintData)
+        ? complaintData
+        : complaintData.results || [];
+
+      setComplaints(complaintList);
 
       setStaff(
         Array.isArray(staffData)
@@ -91,6 +154,15 @@ function AdminDashboard({ user, onLogout }) {
           : allStaffData.results || []
       );
 
+      setSelectedStatuses((previous) => {
+        const updated = { ...previous };
+
+        complaintList.forEach((complaint) => {
+          updated[complaint.complaint_id] = complaint.status;
+        });
+
+        return updated;
+      });
     } catch (err) {
       setError(
         err.response?.data?.detail ||
@@ -105,7 +177,203 @@ function AdminDashboard({ user, onLogout }) {
     loadDashboard();
   }, []);
 
-  // Assign complaint to staff
+  // ==========================================
+  // EXPORT COMPLAINTS CSV
+  // ==========================================
+
+  const exportComplaints = () => {
+    if (complaints.length === 0) {
+      setMessage("No complaint records available to export.");
+      return;
+    }
+
+    const headers = [
+      "Complaint ID",
+      "Category",
+      "Description",
+      "Status",
+      "Urgency",
+      "AI Department",
+      "AI Analysis Status",
+      "AI Summary",
+      "AI Explanation",
+      "Assigned Staff",
+    ];
+
+    const rows = complaints.map((complaint) => [
+      complaint.complaint_id,
+      complaint.category,
+      complaint.text,
+      complaint.status,
+      complaint.urgency,
+      complaint.ai_department,
+      complaint.ai_analysis_status,
+      complaint.ai_summary,
+      complaint.ai_explanation,
+      complaint.assigned_to_username,
+    ]);
+
+    downloadCSV(
+      "CivicAI_Complaints.csv",
+      headers,
+      rows
+    );
+
+    setMessage("Complaint report downloaded successfully.");
+  };
+
+  // ==========================================
+  // EXPORT STAFF CSV
+  // ==========================================
+
+  const exportStaff = () => {
+    if (allStaff.length === 0) {
+      setMessage("No staff records available to export.");
+      return;
+    }
+
+    const headers = [
+      "Staff ID",
+      "Username",
+      "First Name",
+      "Last Name",
+      "Email",
+      "Phone",
+      "Department",
+      "Account Status",
+    ];
+
+    const rows = allStaff.map((person) => [
+      person.id,
+      person.username,
+      person.first_name,
+      person.last_name,
+      person.email,
+      person.phone,
+      person.department,
+      person.is_active ? "Active" : "Inactive",
+    ]);
+
+    downloadCSV(
+      "CivicAI_Staff.csv",
+      headers,
+      rows
+    );
+
+    setMessage("Staff report downloaded successfully.");
+  };
+
+  // ==========================================
+  // EXPORT STAFF PERFORMANCE CSV
+  // ==========================================
+
+  const exportPerformance = () => {
+    if (staffPerformance.length === 0) {
+      setMessage("No staff performance records available to export.");
+      return;
+    }
+
+    const headers = [
+      "Staff ID",
+      "Username",
+      "Staff Name",
+      "Department",
+      "Total Assigned",
+      "Pending",
+      "In Progress",
+      "Resolved",
+      "Account Status",
+    ];
+
+    const rows = staffPerformance.map((person) => [
+      person.id,
+      person.username,
+      `${person.first_name || ""} ${person.last_name || ""}`.trim(),
+      person.department,
+      person.totalAssigned,
+      person.pending,
+      person.inProgress,
+      person.resolved,
+      person.is_active ? "Active" : "Inactive",
+    ]);
+
+    downloadCSV(
+      "CivicAI_Staff_Performance.csv",
+      headers,
+      rows
+    );
+
+    setMessage("Staff performance report downloaded successfully.");
+  };
+
+  // ==========================================
+  // UPDATE COMPLAINT STATUS
+  // ==========================================
+
+  const updateComplaintStatus = async (complaint) => {
+    const complaintId = complaint.complaint_id;
+    const newStatus = selectedStatuses[complaintId];
+
+    if (!newStatus || !complaintStatuses.includes(newStatus)) {
+      setMessage("Please select a valid complaint status.");
+      return;
+    }
+
+    if (newStatus === complaint.status) {
+      setMessage("The complaint already has this status.");
+      return;
+    }
+
+    setUpdatingStatus(complaintId);
+    setMessage("");
+    setError("");
+
+    try {
+      const response = await api.patch(
+        `admin/complaints/${complaintId}/status/`,
+        { status: newStatus }
+      );
+
+      setMessage(
+        response.data.message ||
+        "Complaint status updated successfully."
+      );
+
+      await loadDashboard();
+    } catch (err) {
+      const data = err.response?.data;
+
+      if (data && typeof data === "object") {
+        const errors = Object.entries(data)
+          .map(([field, messages]) => {
+            const text = Array.isArray(messages)
+              ? messages.join(", ")
+              : String(messages);
+
+            return `${field}: ${text}`;
+          })
+          .join(" | ");
+
+        setMessage(errors || "Unable to update complaint status.");
+      } else {
+        setMessage(
+          "Unable to update complaint status. Please try again."
+        );
+      }
+
+      setSelectedStatuses((previous) => ({
+        ...previous,
+        [complaintId]: complaint.status,
+      }));
+    } finally {
+      setUpdatingStatus("");
+    }
+  };
+
+  // ==========================================
+  // ASSIGN COMPLAINT TO STAFF
+  // ==========================================
+
   const assignComplaint = async (complaint) => {
     const staffId = selectedStaff[complaint.complaint_id];
 
@@ -144,7 +412,6 @@ function AdminDashboard({ user, onLogout }) {
       );
 
       await loadDashboard();
-
     } catch (err) {
       setMessage(
         err.response?.data?.error ||
@@ -156,7 +423,10 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
-  // Handle Add Staff form changes
+  // ==========================================
+  // ADD STAFF
+  // ==========================================
+
   const handleNewStaffChange = (e) => {
     const { name, value } = e.target;
 
@@ -166,7 +436,6 @@ function AdminDashboard({ user, onLogout }) {
     }));
   };
 
-  // Create staff account
   const handleAddStaff = async (e) => {
     e.preventDefault();
 
@@ -174,10 +443,7 @@ function AdminDashboard({ user, onLogout }) {
     setMessage("");
 
     try {
-      const response = await api.post(
-        "admin/staff/",
-        newStaff
-      );
+      const response = await api.post("admin/staff/", newStaff);
 
       setMessage(
         response.data.message ||
@@ -195,9 +461,9 @@ function AdminDashboard({ user, onLogout }) {
       });
 
       setShowAddStaff(false);
+      setStaffPage(1);
 
       await loadDashboard();
-
     } catch (err) {
       const data = err.response?.data;
 
@@ -212,9 +478,7 @@ function AdminDashboard({ user, onLogout }) {
           })
           .join(" | ");
 
-        setMessage(
-          errors || "Unable to create staff account."
-        );
+        setMessage(errors || "Unable to create staff account.");
       } else {
         setMessage(
           "Unable to create staff account. Please try again."
@@ -225,7 +489,10 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
-  // Open Edit Staff form
+  // ==========================================
+  // EDIT STAFF
+  // ==========================================
+
   const startEditingStaff = (person) => {
     setEditingStaffId(person.id);
 
@@ -240,7 +507,6 @@ function AdminDashboard({ user, onLogout }) {
     setMessage("");
   };
 
-  // Handle Edit Staff form changes
   const handleEditStaffChange = (e) => {
     const { name, value } = e.target;
 
@@ -250,7 +516,6 @@ function AdminDashboard({ user, onLogout }) {
     }));
   };
 
-  // Update staff details
   const handleUpdateStaff = async (e) => {
     e.preventDefault();
 
@@ -271,7 +536,6 @@ function AdminDashboard({ user, onLogout }) {
       setEditingStaffId(null);
 
       await loadDashboard();
-
     } catch (err) {
       const data = err.response?.data;
 
@@ -286,9 +550,7 @@ function AdminDashboard({ user, onLogout }) {
           })
           .join(" | ");
 
-        setMessage(
-          errors || "Unable to update staff details."
-        );
+        setMessage(errors || "Unable to update staff details.");
       } else {
         setMessage(
           "Unable to update staff details. Please try again."
@@ -299,11 +561,12 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
-  // Activate or deactivate staff
+  // ==========================================
+  // ACTIVATE / DEACTIVATE STAFF
+  // ==========================================
+
   const handleToggleStaffStatus = async (person) => {
-    const action = person.is_active
-      ? "deactivate"
-      : "activate";
+    const action = person.is_active ? "deactivate" : "activate";
 
     const confirmed = window.confirm(
       `Are you sure you want to ${action} ${person.username}?`
@@ -317,9 +580,7 @@ function AdminDashboard({ user, onLogout }) {
     try {
       await api.patch(
         `admin/staff/${person.id}/`,
-        {
-          is_active: !person.is_active,
-        }
+        { is_active: !person.is_active }
       );
 
       setMessage(
@@ -327,7 +588,6 @@ function AdminDashboard({ user, onLogout }) {
       );
 
       await loadDashboard();
-
     } catch (err) {
       setMessage(
         err.response?.data?.detail ||
@@ -339,7 +599,10 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
-  // Filter complaints
+  // ==========================================
+  // FILTER COMPLAINTS
+  // ==========================================
+
   const filteredComplaints = complaints.filter((complaint) => {
     const query = search.toLowerCase();
 
@@ -354,27 +617,72 @@ function AdminDashboard({ user, onLogout }) {
         .toLowerCase().includes(query);
 
     const matchesFilter =
-      filter === "All" ||
-      complaint.status === filter;
+      filter === "All" || complaint.status === filter;
 
     return matchesSearch && matchesFilter;
   });
 
-  // Dashboard statistics
+  // ==========================================
+  // DASHBOARD STATISTICS
+  // ==========================================
+
   const stats = {
     total: complaints.length,
+
     pending: complaints.filter(
       (c) => c.status === "Pending"
     ).length,
+
     progress: complaints.filter(
       (c) => c.status === "In Progress"
     ).length,
+
     resolved: complaints.filter(
       (c) => c.status === "Resolved"
     ).length,
   };
 
-  // Find matching active department staff
+  // ==========================================
+  // STAFF PERFORMANCE STATISTICS
+  // ==========================================
+
+  const staffPerformance = allStaff.map((person) => {
+    const assignedComplaints = complaints.filter(
+      (complaint) =>
+        String(complaint.assigned_to_username || "")
+          .trim()
+          .toLowerCase() ===
+        String(person.username || "")
+          .trim()
+          .toLowerCase()
+    );
+
+    return {
+      ...person,
+
+      totalAssigned: assignedComplaints.length,
+
+      pending: assignedComplaints.filter(
+        (complaint) =>
+          String(complaint.status || "").toLowerCase() === "pending"
+      ).length,
+
+      inProgress: assignedComplaints.filter(
+        (complaint) =>
+          String(complaint.status || "").toLowerCase() === "in progress"
+      ).length,
+
+      resolved: assignedComplaints.filter(
+        (complaint) =>
+          String(complaint.status || "").toLowerCase() === "resolved"
+      ).length,
+    };
+  });
+
+  // ==========================================
+  // MATCHING ACTIVE DEPARTMENT STAFF
+  // ==========================================
+
   const getMatchingStaff = (complaint) =>
     staff.filter(
       (person) =>
@@ -382,7 +690,10 @@ function AdminDashboard({ user, onLogout }) {
         complaint.ai_department?.trim().toLowerCase()
     );
 
-  // Get unique departments
+  // ==========================================
+  // UNIQUE DEPARTMENTS
+  // ==========================================
+
   const departments = [
     ...new Set(
       allStaff
@@ -391,7 +702,10 @@ function AdminDashboard({ user, onLogout }) {
     ),
   ];
 
-  // Filter staff records
+  // ==========================================
+  // FILTER STAFF
+  // ==========================================
+
   const filteredStaff = allStaff.filter((person) => {
     const query = staffSearch.toLowerCase();
 
@@ -413,12 +727,74 @@ function AdminDashboard({ user, onLogout }) {
       (staffStatusFilter === "Active" && person.is_active) ||
       (staffStatusFilter === "Inactive" && !person.is_active);
 
-    return (
-      matchesSearch &&
-      matchesDepartment &&
-      matchesStatus
-    );
+    return matchesSearch && matchesDepartment && matchesStatus;
   });
+
+  // ==========================================
+  // PAGINATION
+  // ==========================================
+
+  const performanceTotalPages = Math.max(
+    1,
+    Math.ceil(staffPerformance.length / ITEMS_PER_PAGE)
+  );
+
+  const complaintTotalPages = Math.max(
+    1,
+    Math.ceil(filteredComplaints.length / ITEMS_PER_PAGE)
+  );
+
+  const staffTotalPages = Math.max(
+    1,
+    Math.ceil(filteredStaff.length / ITEMS_PER_PAGE)
+  );
+
+  const paginatedPerformance = staffPerformance.slice(
+    (performancePage - 1) * ITEMS_PER_PAGE,
+    performancePage * ITEMS_PER_PAGE
+  );
+
+  const paginatedComplaints = filteredComplaints.slice(
+    (complaintPage - 1) * ITEMS_PER_PAGE,
+    complaintPage * ITEMS_PER_PAGE
+  );
+
+  const paginatedStaff = filteredStaff.slice(
+    (staffPage - 1) * ITEMS_PER_PAGE,
+    staffPage * ITEMS_PER_PAGE
+  );
+
+  // Reset pagination when filters change.
+  useEffect(() => {
+    setComplaintPage(1);
+  }, [search, filter]);
+
+  useEffect(() => {
+    setStaffPage(1);
+  }, [staffSearch, departmentFilter, staffStatusFilter]);
+
+  // Keep page numbers within valid limits.
+  useEffect(() => {
+    setPerformancePage((page) =>
+      Math.min(page, performanceTotalPages)
+    );
+  }, [performanceTotalPages]);
+
+  useEffect(() => {
+    setComplaintPage((page) =>
+      Math.min(page, complaintTotalPages)
+    );
+  }, [complaintTotalPages]);
+
+  useEffect(() => {
+    setStaffPage((page) =>
+      Math.min(page, staffTotalPages)
+    );
+  }, [staffTotalPages]);
+
+  // ==========================================
+  // LOADING SCREEN
+  // ==========================================
 
   if (loading) {
     return (
@@ -428,36 +804,34 @@ function AdminDashboard({ user, onLogout }) {
     );
   }
 
+  // ==========================================
+  // DASHBOARD UI
+  // ==========================================
+
   return (
     <div style={styles.page}>
 
-      {/* Sidebar */}
+      {/* SIDEBAR */}
       <aside style={styles.sidebar}>
         <h2 style={styles.logo}>CivicAI</h2>
 
-        <p style={styles.sidebarText}>
-          ADMINISTRATION
-        </p>
+        <p style={styles.sidebarText}>ADMINISTRATION</p>
 
-        <div style={styles.activeNav}>
-          Dashboard
-        </div>
+        <div style={styles.activeNav}>Dashboard</div>
 
         <div style={styles.sidebarBottom}>
           <p>{user?.username || "Administrator"}</p>
 
-          <button
-            style={styles.logout}
-            onClick={onLogout}
-          >
+          <button style={styles.logout} onClick={onLogout}>
             Logout
           </button>
         </div>
       </aside>
 
-      {/* Main Dashboard */}
+      {/* MAIN DASHBOARD */}
       <main style={styles.main}>
 
+        {/* HEADER */}
         <header style={styles.header}>
           <div>
             <h1>Admin Dashboard</h1>
@@ -466,24 +840,16 @@ function AdminDashboard({ user, onLogout }) {
             </p>
           </div>
 
-          <span style={styles.adminBadge}>
-            Administrator
-          </span>
+          <span style={styles.adminBadge}>Administrator</span>
         </header>
 
-        {error && (
-          <div style={styles.error}>
-            {error}
-          </div>
-        )}
+        {error && <div style={styles.error}>{error}</div>}
+        {message && <div style={styles.message}>{message}</div>}
 
-        {message && (
-          <div style={styles.message}>
-            {message}
-          </div>
-        )}
+        {/* ================================== */}
+        {/* STATISTICS */}
+        {/* ================================== */}
 
-        {/* Statistics */}
         <section style={styles.stats}>
           <Stat title="Total Complaints" value={stats.total} />
           <Stat title="Pending" value={stats.pending} />
@@ -491,27 +857,167 @@ function AdminDashboard({ user, onLogout }) {
           <Stat title="Resolved" value={stats.resolved} />
         </section>
 
-        {/* Complaint Management */}
+        {/* ================================== */}
+        {/* STAFF PERFORMANCE */}
+        {/* ================================== */}
+
+        <section style={styles.panel}>
+
+          <div style={styles.panelHeader}>
+            <div>
+              <h2>Staff Performance</h2>
+              <p>
+                Monitor complaint assignments and resolution progress
+                for each staff member.
+              </p>
+            </div>
+
+            <div style={styles.exportActions}>
+              <span style={styles.adminBadge}>
+                Total Staff: {staffPerformance.length}
+              </span>
+
+              <button
+                type="button"
+                style={styles.exportButton}
+                onClick={exportPerformance}
+              >
+                Export Performance
+              </button>
+            </div>
+          </div>
+
+          {staffPerformance.length === 0 ? (
+            <p style={styles.empty}>
+              No staff performance records available.
+            </p>
+          ) : (
+            <>
+              <div style={styles.performanceTableWrapper}>
+                <table style={styles.performanceTable}>
+
+                  <thead>
+                    <tr>
+                      <th style={styles.performanceTh}>Staff Member</th>
+                      <th style={styles.performanceTh}>Department</th>
+                      <th style={styles.performanceTh}>Assigned</th>
+                      <th style={styles.performanceTh}>Pending</th>
+                      <th style={styles.performanceTh}>In Progress</th>
+                      <th style={styles.performanceTh}>Resolved</th>
+                      <th style={styles.performanceTh}>Account</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {paginatedPerformance.map((person) => (
+                      <tr key={person.id}>
+
+                        <td style={styles.performanceTd}>
+                          <b>
+                            {person.first_name || person.username}{" "}
+                            {person.last_name || ""}
+                          </b>
+                          <br />
+                          <small>@{person.username}</small>
+                        </td>
+
+                        <td style={styles.performanceTd}>
+                          {person.department || "Not assigned"}
+                        </td>
+
+                        <td style={styles.performanceTd}>
+                          <b>{person.totalAssigned}</b>
+                        </td>
+
+                        <td style={styles.performanceTd}>
+                          <span style={styles.pendingCount}>
+                            {person.pending}
+                          </span>
+                        </td>
+
+                        <td style={styles.performanceTd}>
+                          <span style={styles.progressCount}>
+                            {person.inProgress}
+                          </span>
+                        </td>
+
+                        <td style={styles.performanceTd}>
+                          <span style={styles.resolvedCount}>
+                            {person.resolved}
+                          </span>
+                        </td>
+
+                        <td style={styles.performanceTd}>
+                          <span
+                            style={{
+                              ...styles.accountStatus,
+                              background: person.is_active
+                                ? "#dcfce7"
+                                : "#fee2e2",
+                              color: person.is_active
+                                ? "#15803d"
+                                : "#dc2626",
+                            }}
+                          >
+                            {person.is_active ? "Active" : "Inactive"}
+                          </span>
+                        </td>
+
+                      </tr>
+                    ))}
+                  </tbody>
+
+                </table>
+              </div>
+
+              <Pagination
+                currentPage={performancePage}
+                totalPages={performanceTotalPages}
+                onPageChange={setPerformancePage}
+                totalItems={staffPerformance.length}
+              />
+            </>
+          )}
+        </section>
+
+        {/* ================================== */}
+        {/* COMPLAINT MANAGEMENT */}
+        {/* ================================== */}
+
         <section style={styles.panel}>
 
           <div style={styles.panelHeader}>
             <div>
               <h2>Complaint Management</h2>
               <p>
-                Review complaints and assign them to department staff.
+                Review complaints, update their status and assign them
+                to department staff.
               </p>
             </div>
 
-            <button
-              style={styles.refresh}
-              onClick={loadDashboard}
-            >
-              Refresh
-            </button>
+            <div style={styles.exportActions}>
+
+              <button
+                type="button"
+                style={styles.exportButton}
+                onClick={exportComplaints}
+              >
+                Export Complaints
+              </button>
+
+              <button
+                style={styles.refresh}
+                onClick={loadDashboard}
+              >
+                Refresh
+              </button>
+
+            </div>
           </div>
 
           {/* Complaint Search and Filter */}
           <div style={styles.filters}>
+
             <input
               style={styles.input}
               placeholder="Search complaints..."
@@ -529,143 +1035,233 @@ function AdminDashboard({ user, onLogout }) {
               <option>In Progress</option>
               <option>Resolved</option>
             </select>
+
           </div>
 
+          <p style={styles.resultCount}>
+            Showing{" "}
+            {filteredComplaints.length === 0
+              ? 0
+              : (complaintPage - 1) * ITEMS_PER_PAGE + 1}
+            {" - "}
+            {Math.min(
+              complaintPage * ITEMS_PER_PAGE,
+              filteredComplaints.length
+            )}
+            {" of "}
+            {filteredComplaints.length} complaints
+          </p>
+
           {filteredComplaints.length === 0 ? (
-            <p style={styles.empty}>
-              No complaints found.
-            </p>
+            <p style={styles.empty}>No complaints found.</p>
           ) : (
-            filteredComplaints.map((complaint) => {
-              const matchingStaff =
-                getMatchingStaff(complaint);
+            <>
 
-              return (
-                <article
-                  key={complaint.complaint_id}
-                  style={styles.complaint}
-                >
+              {paginatedComplaints.map((complaint) => {
+                const matchingStaff = getMatchingStaff(complaint);
 
-                  <div style={styles.complaintHeader}>
-                    <div>
-                      <h3>
-                        {complaint.category || "Uncategorized"} Complaint
-                      </h3>
+                return (
+                  <article
+                    key={complaint.complaint_id}
+                    style={styles.complaint}
+                  >
 
-                      <small>
-                        ID: {complaint.complaint_id}
-                      </small>
+                    <div style={styles.complaintHeader}>
+                      <div>
+                        <h3>
+                          {complaint.category || "Uncategorized"} Complaint
+                        </h3>
+
+                        <small>ID: {complaint.complaint_id}</small>
+                      </div>
+
+                      <span
+                        style={{
+                          ...styles.status,
+                          ...(complaint.status === "Resolved"
+                            ? styles.resolvedStatus
+                            : complaint.status === "In Progress"
+                              ? styles.progressStatus
+                              : styles.pendingStatus),
+                        }}
+                      >
+                        {complaint.status}
+                      </span>
                     </div>
 
-                    <span style={styles.status}>
-                      {complaint.status}
-                    </span>
-                  </div>
+                    <p>{complaint.text}</p>
 
-                  <p>{complaint.text}</p>
+                    <div style={styles.details}>
 
-                  <div style={styles.details}>
-                    <span>
-                      Urgency: <b>{complaint.urgency}</b>
-                    </span>
+                      <span>
+                        Urgency: <b>{complaint.urgency}</b>
+                      </span>
 
-                    <span>
-                      AI Department:{" "}
-                      <b>
-                        {complaint.ai_department || "Not available"}
-                      </b>
-                    </span>
+                      <span>
+                        AI Department:{" "}
+                        <b>{complaint.ai_department || "Not available"}</b>
+                      </span>
 
-                    <span>
-                      AI Analysis:{" "}
-                      <b>
-                        {complaint.ai_analysis_status || "Pending"}
-                      </b>
-                    </span>
-                  </div>
+                      <span>
+                        AI Analysis:{" "}
+                        <b>{complaint.ai_analysis_status || "Pending"}</b>
+                      </span>
 
-                  {complaint.ai_summary && (
-                    <div style={styles.aiBox}>
-                      <b>AI Summary</b>
-                      <p>{complaint.ai_summary}</p>
                     </div>
-                  )}
 
-                  {complaint.ai_explanation && (
-                    <p style={styles.explanation}>
-                      <b>AI Explanation:</b>{" "}
-                      {complaint.ai_explanation}
-                    </p>
-                  )}
+                    {complaint.ai_summary && (
+                      <div style={styles.aiBox}>
+                        <b>AI Summary</b>
+                        <p>{complaint.ai_summary}</p>
+                      </div>
+                    )}
 
-                  {/* Staff Assignment */}
-                  <div style={styles.assignment}>
-                    <div>
-                      <b>Assigned Staff</b>
-                      <p>
-                        {complaint.assigned_to_username || "Not assigned"}
+                    {complaint.ai_explanation && (
+                      <p style={styles.explanation}>
+                        <b>AI Explanation:</b>{" "}
+                        {complaint.ai_explanation}
                       </p>
+                    )}
+
+                    {/* COMPLAINT STATUS MANAGEMENT */}
+
+                    <div style={styles.statusManagement}>
+
+                      <div>
+                        <b>Update Complaint Status</b>
+
+                        <p style={styles.statusDescription}>
+                          Current status: {complaint.status}
+                        </p>
+                      </div>
+
+                      <div style={styles.statusControls}>
+
+                        <select
+                          style={styles.input}
+                          value={
+                            selectedStatuses[complaint.complaint_id] ??
+                            complaint.status
+                          }
+                          disabled={
+                            updatingStatus === complaint.complaint_id
+                          }
+                          onChange={(e) =>
+                            setSelectedStatuses((previous) => ({
+                              ...previous,
+                              [complaint.complaint_id]: e.target.value,
+                            }))
+                          }
+                        >
+                          {complaintStatuses.map((statusOption) => (
+                            <option
+                              key={statusOption}
+                              value={statusOption}
+                            >
+                              {statusOption}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          style={styles.updateStatusButton}
+                          disabled={
+                            updatingStatus === complaint.complaint_id ||
+                            (selectedStatuses[complaint.complaint_id] ??
+                              complaint.status) === complaint.status
+                          }
+                          onClick={() =>
+                            updateComplaintStatus(complaint)
+                          }
+                        >
+                          {updatingStatus === complaint.complaint_id
+                            ? "Updating..."
+                            : "Update Status"}
+                        </button>
+
+                      </div>
                     </div>
 
-                    <div style={styles.assignControls}>
-                      <select
-                        style={styles.input}
-                        value={
-                          selectedStaff[complaint.complaint_id] || ""
-                        }
-                        onChange={(e) =>
-                          setSelectedStaff((previous) => ({
-                            ...previous,
-                            [complaint.complaint_id]: e.target.value,
-                          }))
-                        }
-                      >
-                        <option value="">
-                          Select matching staff
-                        </option>
+                    {/* STAFF ASSIGNMENT */}
 
-                        {matchingStaff.map((person) => (
-                          <option
-                            key={person.id}
-                            value={person.id}
-                          >
-                            {person.username} ({person.department})
-                          </option>
-                        ))}
-                      </select>
+                    <div style={styles.assignment}>
 
-                      <button
-                        style={styles.assignButton}
-                        disabled={
-                          assigning === complaint.complaint_id ||
-                          matchingStaff.length === 0
-                        }
-                        onClick={() => assignComplaint(complaint)}
-                      >
-                        {assigning === complaint.complaint_id
-                          ? "Assigning..."
-                          : "Assign"}
-                      </button>
+                      <div>
+                        <b>Assigned Staff</b>
+                        <p>
+                          {complaint.assigned_to_username || "Not assigned"}
+                        </p>
+                      </div>
+
+                      <div style={styles.assignControls}>
+
+                        <select
+                          style={styles.input}
+                          value={
+                            selectedStaff[complaint.complaint_id] || ""
+                          }
+                          onChange={(e) =>
+                            setSelectedStaff((previous) => ({
+                              ...previous,
+                              [complaint.complaint_id]: e.target.value,
+                            }))
+                          }
+                        >
+                          <option value="">Select matching staff</option>
+
+                          {matchingStaff.map((person) => (
+                            <option key={person.id} value={person.id}>
+                              {person.username} ({person.department})
+                            </option>
+                          ))}
+
+                        </select>
+
+                        <button
+                          style={styles.assignButton}
+                          disabled={
+                            assigning === complaint.complaint_id ||
+                            matchingStaff.length === 0
+                          }
+                          onClick={() => assignComplaint(complaint)}
+                        >
+                          {assigning === complaint.complaint_id
+                            ? "Assigning..."
+                            : "Assign"}
+                        </button>
+
+                      </div>
                     </div>
-                  </div>
 
-                  {matchingStaff.length === 0 && (
-                    <small style={styles.warning}>
-                      No active staff found for this AI department.
-                    </small>
-                  )}
+                    {matchingStaff.length === 0 && (
+                      <small style={styles.warning}>
+                        No active staff found for this AI department.
+                      </small>
+                    )}
 
-                </article>
-              );
-            })
+                  </article>
+                );
+              })}
+
+              <Pagination
+                currentPage={complaintPage}
+                totalPages={complaintTotalPages}
+                onPageChange={setComplaintPage}
+                totalItems={filteredComplaints.length}
+              />
+
+            </>
           )}
-
         </section>
 
-        {/* Department Staff Management */}
+        {/* ================================== */}
+        {/* DEPARTMENT STAFF MANAGEMENT */}
+        {/* ================================== */}
+
         <section style={styles.panel}>
 
           <div style={styles.panelHeader}>
+
             <div>
               <h2>Department Staff</h2>
               <p>
@@ -674,6 +1270,7 @@ function AdminDashboard({ user, onLogout }) {
             </div>
 
             <div style={styles.staffHeaderActions}>
+
               <span style={styles.adminBadge}>
                 Total Staff: {allStaff.length}
               </span>
@@ -688,15 +1285,26 @@ function AdminDashboard({ user, onLogout }) {
               >
                 {showAddStaff ? "Close Form" : "+ Add Staff"}
               </button>
+
+              <button
+                type="button"
+                style={styles.exportButton}
+                onClick={exportStaff}
+              >
+                Export Staff
+              </button>
+
             </div>
           </div>
 
-          {/* Add Staff Form */}
+          {/* ADD STAFF FORM */}
+
           {showAddStaff && (
             <form
               onSubmit={handleAddStaff}
               style={styles.addStaffForm}
             >
+
               <h3>Add New Department Staff</h3>
 
               <p style={styles.formDescription}>
@@ -704,6 +1312,7 @@ function AdminDashboard({ user, onLogout }) {
               </p>
 
               <div style={styles.formGrid}>
+
                 {[
                   { name: "username", label: "Username", type: "text" },
                   { name: "email", label: "Email", type: "email" },
@@ -714,6 +1323,7 @@ function AdminDashboard({ user, onLogout }) {
                   { name: "department", label: "Department", type: "text" },
                 ].map((field) => (
                   <div key={field.name}>
+
                     <label style={styles.formLabel}>
                       {field.label}
                     </label>
@@ -728,11 +1338,14 @@ function AdminDashboard({ user, onLogout }) {
                       disabled={savingStaff}
                       style={styles.formInput}
                     />
+
                   </div>
                 ))}
+
               </div>
 
               <div style={styles.formActions}>
+
                 <button
                   type="submit"
                   style={styles.createStaffButton}
@@ -749,11 +1362,14 @@ function AdminDashboard({ user, onLogout }) {
                 >
                   Cancel
                 </button>
+
               </div>
+
             </form>
           )}
 
-          {/* Staff Search and Filters */}
+          {/* STAFF SEARCH AND FILTERS */}
+
           <div style={styles.staffFilters}>
 
             <input
@@ -776,6 +1392,7 @@ function AdminDashboard({ user, onLogout }) {
                   {department}
                 </option>
               ))}
+
             </select>
 
             <select
@@ -791,10 +1408,18 @@ function AdminDashboard({ user, onLogout }) {
           </div>
 
           <p style={styles.staffResultCount}>
-            Showing {filteredStaff.length} of {allStaff.length} staff members
+            Showing{" "}
+            {filteredStaff.length === 0
+              ? 0
+              : (staffPage - 1) * ITEMS_PER_PAGE + 1}
+            {" - "}
+            {Math.min(staffPage * ITEMS_PER_PAGE, filteredStaff.length)}
+            {" of "}
+            {filteredStaff.length} matching staff members
           </p>
 
-          {/* All Staff List */}
+          {/* ALL STAFF LIST */}
+
           {filteredStaff.length === 0 ? (
             <p style={styles.empty}>
               {allStaff.length === 0
@@ -802,133 +1427,152 @@ function AdminDashboard({ user, onLogout }) {
                 : "No staff members match your search or filters."}
             </p>
           ) : (
-            <div style={styles.staffGrid}>
+            <>
 
-              {filteredStaff.map((person) => (
-                <div
-                  key={person.id}
-                  style={styles.staffCard}
-                >
+              <div style={styles.staffGrid}>
 
-                  <h3>
-                    {person.first_name || person.username}{" "}
-                    {person.last_name || ""}
-                  </h3>
+                {paginatedStaff.map((person) => (
+                  <div key={person.id} style={styles.staffCard}>
 
-                  <p>
-                    <b>Username:</b> {person.username}
-                  </p>
+                    <h3>
+                      {person.first_name || person.username}{" "}
+                      {person.last_name || ""}
+                    </h3>
 
-                  <p>
-                    <b>Department:</b>{" "}
-                    {person.department || "Not assigned"}
-                  </p>
+                    <p>
+                      <b>Username:</b> {person.username}
+                    </p>
 
-                  <p>
-                    <b>Email:</b> {person.email || "Not available"}
-                  </p>
+                    <p>
+                      <b>Department:</b>{" "}
+                      {person.department || "Not assigned"}
+                    </p>
 
-                  <p>
-                    <b>Phone:</b> {person.phone || "Not available"}
-                  </p>
+                    <p>
+                      <b>Email:</b> {person.email || "Not available"}
+                    </p>
 
-                  <p style={{
-                    marginTop: "12px",
-                    fontWeight: "bold",
-                    color: person.is_active
-                      ? "#15803d"
-                      : "#dc2626",
-                  }}>
-                    {person.is_active ? "Active" : "Inactive"}
-                  </p>
+                    <p>
+                      <b>Phone:</b> {person.phone || "Not available"}
+                    </p>
 
-                  {/* Edit Staff Button */}
-                  <button
-                    type="button"
-                    style={styles.editButton}
-                    onClick={() => startEditingStaff(person)}
-                  >
-                    Edit Staff
-                  </button>
-
-                  {/* Activate / Deactivate */}
-                  <button
-                    type="button"
-                    style={
-                      person.is_active
-                        ? styles.deactivateButton
-                        : styles.activateButton
-                    }
-                    disabled={togglingStaff === person.id}
-                    onClick={() => handleToggleStaffStatus(person)}
-                  >
-                    {togglingStaff === person.id
-                      ? "Updating..."
-                      : person.is_active
-                        ? "Deactivate"
-                        : "Activate"}
-                  </button>
-
-                  {/* Edit Staff Form */}
-                  {editingStaffId === person.id && (
-                    <form
-                      onSubmit={handleUpdateStaff}
-                      style={styles.editForm}
+                    <p
+                      style={{
+                        marginTop: "12px",
+                        fontWeight: "bold",
+                        color: person.is_active
+                          ? "#15803d"
+                          : "#dc2626",
+                      }}
                     >
-                      <h4>Edit Staff Details</h4>
+                      {person.is_active ? "Active" : "Inactive"}
+                    </p>
 
-                      {[
-                        { name: "email", label: "Email", type: "email" },
-                        { name: "first_name", label: "First Name", type: "text" },
-                        { name: "last_name", label: "Last Name", type: "text" },
-                        { name: "phone", label: "Phone Number", type: "tel" },
-                        { name: "department", label: "Department", type: "text" },
-                      ].map((field) => (
-                        <div
-                          key={field.name}
-                          style={{ marginBottom: "12px" }}
-                        >
-                          <label style={styles.formLabel}>
-                            {field.label}
-                          </label>
+                    {/* EDIT STAFF BUTTON */}
 
-                          <input
-                            type={field.type}
-                            name={field.name}
-                            value={editStaff[field.name]}
-                            onChange={handleEditStaffChange}
-                            required
+                    <button
+                      type="button"
+                      style={styles.editButton}
+                      onClick={() => startEditingStaff(person)}
+                    >
+                      Edit Staff
+                    </button>
+
+                    {/* ACTIVATE / DEACTIVATE */}
+
+                    <button
+                      type="button"
+                      style={
+                        person.is_active
+                          ? styles.deactivateButton
+                          : styles.activateButton
+                      }
+                      disabled={togglingStaff === person.id}
+                      onClick={() => handleToggleStaffStatus(person)}
+                    >
+                      {togglingStaff === person.id
+                        ? "Updating..."
+                        : person.is_active
+                          ? "Deactivate"
+                          : "Activate"}
+                    </button>
+
+                    {/* EDIT STAFF FORM */}
+
+                    {editingStaffId === person.id && (
+                      <form
+                        onSubmit={handleUpdateStaff}
+                        style={styles.editForm}
+                      >
+
+                        <h4>Edit Staff Details</h4>
+
+                        {[
+                          { name: "email", label: "Email", type: "email" },
+                          { name: "first_name", label: "First Name", type: "text" },
+                          { name: "last_name", label: "Last Name", type: "text" },
+                          { name: "phone", label: "Phone Number", type: "tel" },
+                          { name: "department", label: "Department", type: "text" },
+                        ].map((field) => (
+                          <div
+                            key={field.name}
+                            style={{ marginBottom: "12px" }}
+                          >
+
+                            <label style={styles.formLabel}>
+                              {field.label}
+                            </label>
+
+                            <input
+                              type={field.type}
+                              name={field.name}
+                              value={editStaff[field.name]}
+                              onChange={handleEditStaffChange}
+                              required
+                              disabled={savingEdit}
+                              style={styles.formInput}
+                            />
+
+                          </div>
+                        ))}
+
+                        <div style={styles.formActions}>
+
+                          <button
+                            type="submit"
+                            style={styles.createStaffButton}
                             disabled={savingEdit}
-                            style={styles.formInput}
-                          />
+                          >
+                            {savingEdit ? "Saving..." : "Save Changes"}
+                          </button>
+
+                          <button
+                            type="button"
+                            style={styles.cancelButton}
+                            onClick={() => setEditingStaffId(null)}
+                            disabled={savingEdit}
+                          >
+                            Cancel
+                          </button>
+
                         </div>
-                      ))}
 
-                      <div style={styles.formActions}>
-                        <button
-                          type="submit"
-                          style={styles.createStaffButton}
-                          disabled={savingEdit}
-                        >
-                          {savingEdit ? "Saving..." : "Save Changes"}
-                        </button>
+                      </form>
+                    )}
 
-                        <button
-                          type="button"
-                          style={styles.cancelButton}
-                          onClick={() => setEditingStaffId(null)}
-                          disabled={savingEdit}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </form>
-                  )}
+                  </div>
+                ))}
 
-                </div>
-              ))}
+              </div>
 
-            </div>
+              <Pagination
+                currentPage={staffPage}
+                totalPages={staffTotalPages}
+                onPageChange={setStaffPage}
+                totalItems={filteredStaff.length}
+              />
+
+            </>
           )}
 
         </section>
@@ -938,7 +1582,102 @@ function AdminDashboard({ user, onLogout }) {
   );
 }
 
-// Statistics card
+// ==========================================
+// REUSABLE PAGINATION COMPONENT
+// ==========================================
+
+function Pagination({
+  currentPage,
+  totalPages,
+  onPageChange,
+  totalItems,
+}) {
+  if (totalItems <= ITEMS_PER_PAGE) {
+    return null;
+  }
+
+  const getPageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
+
+    let start = Math.max(
+      1,
+      currentPage - Math.floor(maxVisiblePages / 2)
+    );
+
+    let end = Math.min(
+      totalPages,
+      start + maxVisiblePages - 1
+    );
+
+    start = Math.max(1, end - maxVisiblePages + 1);
+
+    for (let page = start; page <= end; page++) {
+      pages.push(page);
+    }
+
+    return pages;
+  };
+
+  return (
+    <div style={styles.pagination}>
+
+      <button
+        type="button"
+        style={{
+          ...styles.pageButton,
+          ...(currentPage === 1
+            ? styles.disabledPageButton
+            : {}),
+        }}
+        disabled={currentPage === 1}
+        onClick={() => onPageChange(currentPage - 1)}
+      >
+        Previous
+      </button>
+
+      {getPageNumbers().map((page) => (
+        <button
+          key={page}
+          type="button"
+          onClick={() => onPageChange(page)}
+          style={{
+            ...styles.pageNumberButton,
+            ...(currentPage === page
+              ? styles.activePageButton
+              : {}),
+          }}
+        >
+          {page}
+        </button>
+      ))}
+
+      <button
+        type="button"
+        style={{
+          ...styles.pageButton,
+          ...(currentPage === totalPages
+            ? styles.disabledPageButton
+            : {}),
+        }}
+        disabled={currentPage === totalPages}
+        onClick={() => onPageChange(currentPage + 1)}
+      >
+        Next
+      </button>
+
+      <span style={styles.pageInfo}>
+        Page {currentPage} of {totalPages}
+      </span>
+
+    </div>
+  );
+}
+
+// ==========================================
+// STATISTICS CARD
+// ==========================================
+
 function Stat({ title, value }) {
   return (
     <div style={styles.statCard}>
@@ -948,7 +1687,10 @@ function Stat({ title, value }) {
   );
 }
 
-// Dashboard styles
+// ==========================================
+// DASHBOARD STYLES
+// ==========================================
+
 const styles = {
   page: {
     minHeight: "100vh",
@@ -1062,6 +1804,23 @@ const styles = {
     cursor: "pointer",
   },
 
+  exportActions: {
+    display: "flex",
+    alignItems: "center",
+    gap: "10px",
+    flexWrap: "wrap",
+  },
+
+  exportButton: {
+    padding: "10px 16px",
+    background: "#15803d",
+    color: "white",
+    border: 0,
+    borderRadius: "7px",
+    cursor: "pointer",
+    fontWeight: "600",
+  },
+
   filters: {
     display: "flex",
     gap: "12px",
@@ -1076,6 +1835,7 @@ const styles = {
     minWidth: "180px",
     maxWidth: "100%",
     boxSizing: "border-box",
+    background: "white",
   },
 
   complaint: {
@@ -1093,10 +1853,25 @@ const styles = {
   },
 
   status: {
-    background: "#fef3c7",
     padding: "6px 10px",
     borderRadius: "15px",
     fontSize: "12px",
+    fontWeight: "bold",
+  },
+
+  pendingStatus: {
+    background: "#fef3c7",
+    color: "#92400e",
+  },
+
+  progressStatus: {
+    background: "#dbeafe",
+    color: "#1d4ed8",
+  },
+
+  resolvedStatus: {
+    background: "#dcfce7",
+    color: "#15803d",
   },
 
   details: {
@@ -1117,6 +1892,40 @@ const styles = {
   explanation: {
     fontSize: "13px",
     lineHeight: 1.6,
+  },
+
+  statusManagement: {
+    borderTop: "1px solid #e5e7eb",
+    paddingTop: "15px",
+    marginTop: "15px",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "15px",
+    flexWrap: "wrap",
+  },
+
+  statusDescription: {
+    margin: "6px 0 0",
+    color: "#64748b",
+    fontSize: "13px",
+  },
+
+  statusControls: {
+    display: "flex",
+    gap: "8px",
+    flexWrap: "wrap",
+    alignItems: "center",
+  },
+
+  updateStatusButton: {
+    padding: "11px 18px",
+    background: "#15803d",
+    color: "white",
+    border: 0,
+    borderRadius: "7px",
+    cursor: "pointer",
+    fontWeight: "600",
   },
 
   assignment: {
@@ -1285,6 +2094,12 @@ const styles = {
     marginBottom: "18px",
   },
 
+  resultCount: {
+    fontSize: "13px",
+    color: "#64748b",
+    marginBottom: "18px",
+  },
+
   staffGrid: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
@@ -1345,6 +2160,120 @@ const styles = {
   center: {
     padding: "60px",
     textAlign: "center",
+  },
+
+  // STAFF PERFORMANCE TABLE
+
+  performanceTableWrapper: {
+    width: "100%",
+    overflowX: "auto",
+    marginTop: "22px",
+  },
+
+  performanceTable: {
+    width: "100%",
+    borderCollapse: "collapse",
+    minWidth: "750px",
+    textAlign: "left",
+  },
+
+  performanceTh: {
+    padding: "14px 12px",
+    background: "#f1f5f9",
+    color: "#334155",
+    fontSize: "13px",
+    borderBottom: "1px solid #e2e8f0",
+    whiteSpace: "nowrap",
+  },
+
+  performanceTd: {
+    padding: "15px 12px",
+    borderBottom: "1px solid #e5e7eb",
+    fontSize: "13px",
+    verticalAlign: "middle",
+  },
+
+  pendingCount: {
+    background: "#fef3c7",
+    color: "#92400e",
+    padding: "5px 10px",
+    borderRadius: "12px",
+    fontWeight: "bold",
+  },
+
+  progressCount: {
+    background: "#dbeafe",
+    color: "#1d4ed8",
+    padding: "5px 10px",
+    borderRadius: "12px",
+    fontWeight: "bold",
+  },
+
+  resolvedCount: {
+    background: "#dcfce7",
+    color: "#15803d",
+    padding: "5px 10px",
+    borderRadius: "12px",
+    fontWeight: "bold",
+  },
+
+  accountStatus: {
+    display: "inline-block",
+    padding: "5px 9px",
+    borderRadius: "12px",
+    fontSize: "12px",
+    fontWeight: "bold",
+  },
+
+  // PAGINATION
+
+  pagination: {
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: "8px",
+    marginTop: "22px",
+    padding: "15px 0",
+    flexWrap: "wrap",
+  },
+
+  pageButton: {
+    padding: "9px 14px",
+    background: "#2563eb",
+    color: "white",
+    border: 0,
+    borderRadius: "7px",
+    cursor: "pointer",
+    fontWeight: "600",
+  },
+
+  pageNumberButton: {
+    minWidth: "36px",
+    padding: "9px 12px",
+    background: "#e2e8f0",
+    color: "#334155",
+    border: 0,
+    borderRadius: "7px",
+    cursor: "pointer",
+    fontWeight: "600",
+  },
+
+  activePageButton: {
+    background: "#172554",
+    color: "white",
+  },
+
+  disabledPageButton: {
+    background: "#cbd5e1",
+    color: "#64748b",
+    cursor: "not-allowed",
+  },
+
+  pageInfo: {
+    color: "#475569",
+    fontSize: "13px",
+    fontWeight: "600",
+    marginLeft: "5px",
   },
 };
 

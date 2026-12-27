@@ -380,3 +380,25 @@ class AdminStaffUpdateSerializer(serializers.ModelSerializer):
         profile.save()
 
         return instance
+
+
+
+# ==========================================
+# ADMIN COMPLAINT STATUS UPDATE
+# ==========================================
+
+class AdminComplaintStatusSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Complaint
+
+        fields = [
+            "complaint_id",
+            "status",
+            "updated_at",
+        ]
+
+        read_only_fields = [
+            "complaint_id",
+            "updated_at",
+        ]
