@@ -1,0 +1,484 @@
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f7fb;
+  color: #1e293b;
+}
+
+/* AUTHENTICATION */
+
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 25px;
+  background: linear-gradient(135deg, #e8f0ff, #f7f9fc);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 35px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+.auth-card h1 {
+  margin-top: 0;
+  color: #173b70;
+  text-align: center;
+}
+
+.auth-subtitle {
+  color: #64748b;
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+.auth-card form {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-card label {
+  margin: 12px 0 7px;
+  font-weight: 600;
+}
+
+.auth-card input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 15px;
+}
+
+.auth-card input:focus {
+  outline: none;
+  border-color: #2563eb;
+}
+
+.auth-card button,
+.logout-button {
+  padding: 13px;
+  margin-top: 22px;
+  background: #2459a6;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-footer {
+  text-align: center;
+  margin-top: 22px;
+  color: #64748b;
+}
+
+.auth-footer a {
+  color: #2459a6;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.error {
+  margin: 15px 0;
+  padding: 12px;
+  color: #991b1b;
+  background: #fee2e2;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+
+/* DASHBOARD */
+
+.dashboard-page {
+  min-height: 100vh;
+}
+
+.dashboard-header {
+  background: #173b70;
+  color: white;
+  padding: 18px 6%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dashboard-header h2 {
+  margin: 0;
+}
+
+.dashboard-header p {
+  margin: 5px 0 0;
+  color: #dbeafe;
+}
+
+.logout-button {
+  margin: 0;
+  background: #dc4444;
+}
+
+.logout-button:hover {
+  background: #b91c1c;
+}
+
+.dashboard-content {
+  width: 90%;
+  max-width: 1100px;
+  margin: 35px auto;
+}
+
+.welcome-card,
+.profile-card,
+.feature-card,
+.complaint-form-card,
+.complaints-section {
+  background: white;
+  padding: 25px;
+  margin-bottom: 22px;
+  border-radius: 12px;
+  box-shadow: 0 3px 15px rgba(0, 0, 0, 0.05);
+}
+
+.welcome-card {
+  background: #e8f0ff;
+  padding: 32px;
+}
+
+.welcome-card h1 {
+  color: #173b70;
+  margin-top: 0;
+}
+
+.welcome-card p {
+  line-height: 1.6;
+}
+
+.profile-card h2,
+.feature-card h2,
+.complaint-form-card h2,
+.complaints-section h2 {
+  color: #173b70;
+}
+
+/* COMPLAINT FORM */
+
+.complaint-form-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.complaint-form-card label {
+  display: block;
+  margin-top: 12px;
+  margin-bottom: 5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.complaint-form-card textarea,
+.complaint-form-card select {
+  display: block;
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  color: #1e293b;
+  font: inherit;
+  font-size: 15px;
+}
+
+.complaint-form-card textarea {
+  min-height: 130px;
+  resize: vertical;
+}
+
+.complaint-form-card textarea:focus,
+.complaint-form-card select:focus {
+  outline: none;
+  border-color: #2459a6;
+  box-shadow: 0 0 0 3px rgba(36, 89, 166, 0.12);
+}
+
+.complaint-form-card button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 18px;
+  background: #2459a6;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.complaint-form-card button:hover {
+  background: #173b70;
+}
+
+.complaint-form-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* SUCCESS AND ERROR MESSAGES */
+
+.success {
+  padding: 15px;
+  margin: 15px 0;
+  background: #dcfce7;
+  color: #166534;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+
+/* MY COMPLAINTS */
+
+.complaint-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 15px;
+}
+
+.complaint-item {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  padding: 22px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  transition: box-shadow 0.2s;
+}
+
+.complaint-item:hover {
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.07);
+}
+
+.complaint-item h3 {
+  color: #173b70;
+  margin-top: 0;
+}
+
+.complaint-item p {
+  line-height: 1.6;
+  margin: 10px 0;
+}
+
+.status {
+  display: inline-block;
+  font-weight: 600;
+  color: #2459a6;
+  background: #e8f0ff;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+
+.feature-status {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 7px 12px;
+  background: #e2e8f0;
+  color: #334155;
+  border-radius: 20px;
+  font-size: 13px;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 600px) {
+  .auth-card {
+    padding: 25px 20px;
+  }
+
+  .dashboard-header {
+    padding: 15px 5%;
+  }
+
+  .dashboard-header h2 {
+    font-size: 19px;
+  }
+
+  .dashboard-content {
+    width: 92%;
+    margin: 20px auto;
+  }
+
+  .welcome-card,
+  .complaint-form-card,
+  .complaints-section {
+    padding: 20px;
+  }
+
+  .welcome-card h1 {
+    font-size: 24px;
+  }
+
+  .logout-button {
+    padding: 10px 12px;
+  }
+}
+
+
+/* Complaint history */
+.section-description {
+  color: #777;
+  margin-bottom: 20px;
+}
+
+.empty-complaints {
+  padding: 25px;
+  text-align: center;
+  background: #f7f8fa;
+  border-radius: 12px;
+}
+
+.complaint-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.complaint-description {
+  line-height: 1.6;
+  margin: 15px 0;
+}
+
+.complaint-details {
+  border-top: 1px solid #e5e7eb;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+
+.status-badge,
+.ai-status {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.status-badge.resolved,
+.ai-completed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-badge.in-progress,
+.ai-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.ai-failed {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* AI analysis */
+.ai-analysis-card {
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  background: #f8fbff;
+}
+
+.ai-analysis-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.ai-analysis-header h3 {
+  margin: 0;
+  color: #1e40af;
+}
+
+.ai-result-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ai-result {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.ai-result span {
+  display: block;
+  color: #6b7280;
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+
+.ai-result strong {
+  overflow-wrap: anywhere;
+}
+
+.ai-explanation {
+  margin-top: 18px;
+}
+
+.ai-explanation h4 {
+  margin-bottom: 6px;
+}
+
+.ai-explanation p {
+  line-height: 1.6;
+  color: #4b5563;
+  overflow-wrap: anywhere;
+}
+
+.ai-disclaimer {
+  font-size: 12px;
+  color: #6b7280;
+  border-top: 1px solid #dbeafe;
+  padding-top: 12px;
+  margin-bottom: 0;
+}
+
+.ai-message {
+  color: #6b7280;
+  line-height: 1.6;
+}
+
+@media (max-width: 650px) {
+  .ai-result-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ai-analysis-card {
+    padding: 13px;
+  }
+}
