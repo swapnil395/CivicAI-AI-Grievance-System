@@ -1,8 +1,8 @@
 ﻿# CivicAI – AI-Powered Grievance Management System
 
-CivicAI is a web-based grievance management system designed to simplify how students submit complaints and how university staff and administrators manage and resolve them.
+CivicAI is a web-based AI-assisted grievance management platform designed to simplify complaint submission, assignment, tracking, and resolution within an institution.
 
-The application combines a React frontend with a Django REST Framework backend and AI-assisted grievance classification to support a more organized complaint-handling workflow.
+The platform provides separate dashboards for students, staff, and administrators. It combines a React frontend, Django REST Framework backend, and Google Gemini integration to support intelligent complaint classification and a structured grievance-resolution workflow.
 
 **GitHub Repository:** https://github.com/swapnil395/CivicAI-AI-Grievance-System
 
@@ -10,38 +10,76 @@ The application combines a React frontend with a Django REST Framework backend a
 
 ## Overview
 
-Traditional grievance-handling processes can be difficult to track, manage, and coordinate. CivicAI provides a centralized platform where students can submit grievances, staff can handle assigned complaints, and administrators can monitor and manage the grievance workflow.
+CivicAI provides a centralized system for managing institutional grievances.
+
+Students can submit complaints and track their progress. Administrators can monitor complaints, manage staff, and assign grievances to appropriate departments. Staff members can view assigned complaints and update their resolution status.
+
+AI-assisted classification helps recommend the relevant department and urgency level based on complaint descriptions.
 
 ## Key Features
 
-### Student
-- Access the grievance management platform.
-- Submit and manage grievances.
+### Student Dashboard
+- Secure student login.
+- Submit institutional grievances.
+- View submitted complaints.
 - Track complaint status.
-- Access account-related functionality.
+- View AI-generated complaint analysis.
 
-### Staff
-- Access assigned grievances.
-- View complaint information.
-- Handle grievances through the staff workflow.
+### Staff Dashboard
+- Secure staff login.
+- View assigned complaints.
+- Monitor assigned complaint statistics.
+- Update complaint status.
+- Track pending, in-progress, and resolved complaints.
 
-### Administrator
-- View grievance statistics through the admin dashboard.
+### Administrator Dashboard
+- View overall complaint statistics.
 - Search and filter complaints.
 - Filter complaints by status.
-- Assign complaints to active staff members in the appropriate department.
+- Assign complaints to active staff members based on department.
+- Update complaint status.
 - Add new staff accounts.
 - Edit staff details.
 - Activate and deactivate staff accounts.
 - Search staff by name, username, and email.
 - Filter staff by department and account status.
-- Combine multiple staff filters.
+- View staff performance statistics.
+- Monitor assigned, pending, in-progress, and resolved complaints.
+- Export complaint and staff performance reports as CSV files.
+- Navigate large complaint and staff lists using pagination.
 
-### AI-Assisted Classification
-- Uses Google Gemini integration for AI-assisted grievance classification.
-- Supports department-oriented complaint categorization.
+### AI-Assisted Complaint Classification
+- Google Gemini API integration.
+- AI-assisted complaint categorization.
+- Recommended department identification.
+- Complaint urgency assessment.
+- AI-generated complaint summaries and explanations.
 
 ---
+
+## 📸 Application Screenshots
+
+### Student Dashboard
+Students can submit complaints and track their complaint status.
+
+![Student Dashboard](screenshots/student-dashboard.webp)
+
+### Staff Dashboard
+Department staff can review assigned complaints and update their progress.
+
+![Staff Dashboard](screenshots/staff-dashboard-resolved.webp)
+
+### Admin Dashboard
+Administrators can monitor complaints, staff performance, and resolution statistics.
+
+![Admin Dashboard](screenshots/admin-dashboard.webp)
+
+### AI Complaint Analysis
+The AI module analyzes complaints and recommends a category, urgency level, and responsible department.
+
+![AI Complaint Analysis](screenshots/ai-analysis-water-example.webp)
+
+*Note: The AI analysis screenshot shows a water-supply complaint as an example.*
 
 ## Technology Stack
 
@@ -54,7 +92,8 @@ Traditional grievance-handling processes can be difficult to track, manage, and 
 | AI Integration | Google Gemini API |
 | HTTP Client | Axios |
 | Routing | React Router |
-| Additional Tools | Git, GitHub, python-dotenv |
+| Environment Management | python-dotenv |
+| Version Control | Git and GitHub |
 
 ---
 
@@ -68,7 +107,7 @@ AI-Grievance-System/
 │   ├── grievance_system/
 │   ├── manage.py
 │   ├── requirements.txt
-│   └── .env                 # Create locally; not committed
+│   └── .env
 │
 ├── frontend/
 │   ├── public/
@@ -82,18 +121,34 @@ AI-Grievance-System/
 
 ---
 
+## Application Workflow
+
+1. A student logs in and submits a grievance.
+2. The backend processes the complaint and requests AI-assisted classification.
+3. The system records the complaint and its analysis.
+4. The administrator reviews the complaint.
+5. The administrator assigns it to an appropriate staff member.
+6. The assigned staff member reviews and processes the complaint.
+7. Staff updates the complaint status.
+8. The student and administrator can track the updated status.
+
+### Complaint Lifecycle
+
+**Pending → In Progress → Resolved**
+
+---
+
 ## Getting Started
 
 Follow these instructions to run CivicAI locally on Windows.
 
 ### Prerequisites
 
-Install the following:
-
-- Python
-- Node.js and npm
-- Git
-- Google Gemini API key for AI integration
+Install:
+- Python 3.13 or compatible version.
+- Node.js and npm.
+- Git.
+- Google Gemini API key.
 
 ### 1. Clone the Repository
 
@@ -104,9 +159,7 @@ cd CivicAI-AI-Grievance-System
 
 ### 2. Backend Setup
 
-Open PowerShell in the project root.
-
-Create a Python virtual environment:
+Create a virtual environment:
 
 ```powershell
 python -m venv venv
@@ -127,9 +180,7 @@ pip install -r requirements.txt
 
 ### 3. Configure Environment Variables
 
-Create a file named `.env` inside the `backend` folder.
-
-Add the following configuration:
+Create a `.env` file inside the `backend` folder.
 
 ```env
 DJANGO_SECRET_KEY=replace_with_your_own_secret_key
@@ -137,15 +188,13 @@ DJANGO_DEBUG=True
 GEMINI_API_KEY=replace_with_your_gemini_api_key
 ```
 
-Important:
+**Important:**
 - Use your own Django secret key.
-- Obtain your Gemini API key from Google AI Studio.
+- Obtain a Gemini API key from Google AI Studio.
 - Never upload `.env` files or API keys to GitHub.
-- Keep production credentials separate from development credentials.
+- Use secure production credentials when deploying.
 
 ### 4. Apply Database Migrations
-
-While inside the `backend` directory, run:
 
 ```powershell
 python manage.py migrate
@@ -157,7 +206,7 @@ python manage.py migrate
 python manage.py createsuperuser
 ```
 
-Follow the prompts to create your administrator account.
+Follow the prompts.
 
 ### 6. Start the Django Backend
 
@@ -165,35 +214,21 @@ Follow the prompts to create your administrator account.
 python manage.py runserver
 ```
 
-Backend development server:
+Backend URL:
 
 http://127.0.0.1:8000/
 
-Keep this terminal running.
+### 7. Start the React Frontend
 
-### 7. Frontend Setup
-
-Open a second PowerShell terminal.
-
-Navigate to the frontend directory from the project root:
+Open a second PowerShell terminal from the project root:
 
 ```powershell
 cd frontend
-```
-
-Install frontend dependencies:
-
-```powershell
 npm install
-```
-
-Start the React application:
-
-```powershell
 npm start
 ```
 
-Frontend development server:
+Frontend URL:
 
 http://localhost:3000/
 
@@ -202,50 +237,98 @@ http://localhost:3000/
 ## Application Architecture
 
 ```text
-              STUDENT / STAFF / ADMIN
-                        |
-                        v
-                React Frontend
+          STUDENT / STAFF / ADMIN
+                     |
+                     v
+               React Frontend
                  (Port 3000)
-                        |
-                        v
-                  Axios API
-                        |
-                        v
-              Django REST Framework
+                     |
+                     v
+                 Axios API
+                     |
+                     v
+          Django REST Framework
                  (Port 8000)
-                        |
-             +----------+----------+
-             |          |          |
-             v          v          v
-          Complaint   User       AI-Assisted
-          Management  Management Classification
-             |          |          |
-             +----------+----------+
-                        |
-                        v
-                   SQLite Database
+                     |
+          +----------+----------+
+          |          |          |
+          v          v          v
+      Complaint    User       AI-Assisted
+      Management  Management Classification
+          |          |          |
+          +----------+----------+
+                     |
+                     v
+                SQLite Database
 ```
+
+---
+
+## API Endpoints
+
+The following are the main API routes used by the application:
+
+| Endpoint | Purpose |
+|---|---|
+| `/api/complaints/` | Complaint operations |
+| `/api/staff/complaints/` | Staff complaint operations |
+| `/api/admin/complaints/` | Admin complaint management |
+| `/api/admin/staff/` | Staff management |
+| `/api/admin/complaints/<id>/status/` | Update complaint status |
+| `/api/admin/complaints/<id>/assign/` | Assign complaint to staff |
+
+**Note:** Protected endpoints require appropriate authentication and permissions.
+
+---
+
+## Testing and Verification
+
+The following application workflows were manually verified during development:
+
+- Admin, student, and staff login.
+- Student complaint submission.
+- AI-assisted complaint analysis.
+- Admin complaint visibility.
+- Department-based staff assignment.
+- Staff complaint visibility.
+- Staff complaint status updates.
+- Complaint status synchronization across dashboards.
+- Complaint resolution tracking.
+- Pagination.
+- CSV report exports.
+- Role-based access restrictions on the Admin API.
+
+### Authorization Verification
+
+| User Role | Admin API Access | Result |
+|---|---|---|
+| Student | Forbidden (403) | Passed |
+| Staff | Forbidden (403) | Passed |
+| Administrator | Successful (200) | Passed |
+
+These results reflect manual testing of the local development application.
 
 ---
 
 ## Security Considerations
 
-- Environment variables are used for sensitive configuration.
-- Local environment files must not be committed.
-- Local databases and virtual environments should remain excluded from version control.
-- Administrative operations are protected by backend permission checks.
-- Production deployment requires appropriate security settings, HTTPS, and production credentials.
+- Sensitive configuration is stored in environment variables.
+- Environment files are excluded from version control.
+- Backend API endpoints use token authentication.
+- Administrative operations use backend permission checks.
+- Student and staff accounts are restricted from administrator-only endpoints.
+- Production deployment requires HTTPS, secure credentials, appropriate `DEBUG` settings, and production server configuration.
 
 ---
 
 ## Future Enhancements
 
-- Advanced grievance analytics and reporting.
 - Email and notification integration.
-- Improved complaint tracking and resolution insights.
+- Advanced grievance analytics.
+- Improved complaint tracking and reporting.
 - Production deployment and scalability improvements.
-- Enhanced AI-based grievance analysis.
+- Enhanced AI classification accuracy.
+- Dedicated automated backend and frontend test suites.
 
 ---
 
